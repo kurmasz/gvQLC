@@ -16,7 +16,10 @@ View Quiz Question lets you view all of the currently created questions from all
 ### gvQLC: Export Student Quiz PDFs
 Export Student Quiz PDFs lets you generate a printable PDF for each student using their included quiz questions for a written exam.
 
-If you opened one student's repo in VS Code, set `pdfStudentName` to their name in `gvQLC.config.json` to export one PDF for that repo. Leave it blank to export one PDF per student folder under `submissionRoot`.
+Set `studentName` in `gvQLC.config.json` when the workspace contains one
+student's submission. For a batch, leave `studentName` blank and set
+`submissionRoot` to the folder containing one subfolder per submission.
+Review, PDF export, and PrairieLearn export all use these settings.
 
 ## Set up development environment
 

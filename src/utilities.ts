@@ -19,20 +19,18 @@ import {
   configFileName,
   quizQuestionsFileName,
 } from "./sharedConstants";
+import { singleStudentName, submissionRootPath } from "./submissions";
 import { ConfigData } from "./types";
 
 import { logToFile } from "./fileLogger";
 
 export function escapeHtmlAttr(str: string) {
-  console.log("In: ", str);
-  const ans= String(str)
+  return String(str)
     .replace(/&/g, "&amp;") // must go first
     .replace(/"/g, "&quot;") // double quotes
     .replace(/'/g, "&#39;") // single quotes
     .replace(/</g, "&lt;") // optional
     .replace(/>/g, "&gt;"); // optional
-  console.log("Out: ", ans);
-  return ans;
 };
 
 function _primaryFolderPath() {
@@ -61,7 +59,7 @@ function verifyAndSetWorkspaceRoot() {
   const folders = vscode.workspace.workspaceFolders;
   if (folders.length > 1) {
     vscode.window.showWarningMessage(
-      `${GVQLC} expects a workspace with a single folder. Loading/Saving data from ${_primaryFolderPath()}.`
+      `${GVQLC} requires a single workspace folder. Open the submission folder in its own window.`
     );
     return false;
   }
@@ -95,66 +93,6 @@ export function loadDataFromFile(fileName: string) {
   return [];
 }
 
-// TODO Still need to handle error cases (empty filePath,
-// file path does not contain submissionRoot, etc.)
-export function extractStudentName(
-  filePath: string,
-  submissionRoot: string | null
-): string {
-  const normalizedPath = path.normalize(filePath);
-  const parts = normalizedPath
-    .split(path.sep)
-    .filter((part) => part.length > 0);
-
-  let studentName;
-  if (!submissionRoot) {
-    studentName = parts[0];
-  } else {
-    const index = parts.findIndex((part) => part === submissionRoot);
-    studentName = parts[index + 1];
-  }
-  return studentName;
-
- // Apply name mapping if available
- /*
-  if (studentNameMapping) {
-    if (studentNameMapping[studentName]) {
-      studentName = studentNameMapping[studentName];
-    }
-  }
-  console.log("Student name: ", studentName);
-  return studentName;
-  */
-}
-
-async function extractStudentNameOld(filePath: string, submissionRoot: string) {
-  const parts = filePath.split(path.sep);
-  let studentName = "<unknown_user>";
-  let quizDirectoryName = "."; // default fallback
-
-  if (submissionRoot) {
-    quizDirectoryName = submissionRoot.toLowerCase();
-  }
-
-  // Find the student name in the path
-  for (let i = 0; i < parts.length; i++) {
-    if (parts[i].toLowerCase() === quizDirectoryName.toLowerCase()) {
-      studentName = parts[i + 1];
-      break;
-    }
-  }
-
-  // Apply name mapping if available
-  const studentNameMapping = (await gvQLC.config()).studentNameMapping;
-  if (studentNameMapping) {
-    if (studentNameMapping[studentName]) {
-      studentName = studentNameMapping[studentName];
-    }
-  }
-  console.log("Student name: ", studentName);
-  return studentName;
-}
-
 export function loadPersistedData() {
   const state = gvQLC.state;
   if (state.dataLoaded) {
@@ -174,12 +112,15 @@ export function loadPersistedData() {
 }
 
 export async function getAllStudentNames(config: ConfigData) {
+  const singleStudent = singleStudentName(config);
+  if (singleStudent) { return [singleStudent]; }
+
   const allStudents = new Set<string>();
   let submissionDirectory = gvQLC.workspaceRoot().uri;
   if (config.submissionRoot) {
     submissionDirectory = vscode.Uri.joinPath(
       submissionDirectory,
-      config.submissionRoot
+      submissionRootPath(config)
     );
   }
   const files = await vscode.workspace.fs.readDirectory(submissionDirectory);

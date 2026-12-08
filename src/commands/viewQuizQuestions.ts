@@ -12,7 +12,7 @@ import * as vscode from 'vscode';
 import * as gvQLC from '../gvQLC';
 const state = gvQLC.state;
 
-import { extractStudentName } from '../utilities';
+import { resolveStudent } from '../submissions';
 import * as Util from '../utilities';
 import { webviewStyles } from '../webviewStyles';
 import { PersonalizedQuestionsData } from '../types';
@@ -32,55 +32,50 @@ export const viewQuizQuestionsCommand = vscode.commands.registerCommand('gvqlc.v
         return;
     }
 
-    const mapStudentName = (name: string) => {
-        return name;
-        // return state.studentNameMapping[name] || name;
-    };
-
-    // config is lazy-loaded (so that the modal dialog asking the user to 
-    // crate a config file is only shown if the user actually invokes a 
-    // command that needs a config file).
-    // Because the function is async, it is cleaner and more efficient to hold
-    // onto the config and pass it around once we obtain it.
     const config = await gvQLC.config(true);
-    const allStudentsPromise = Util.getAllStudentNames(config);
+    const allStudentsPromise = Util.getAllStudentNames(config).catch(() => {
+        vscode.window.showWarningMessage('Could not list submissions. Check submissionRoot in gvQLC.config.json.');
+        return [];
+    });
 
-    const questionsByStudent: Record<string, PersonalizedQuestionsData[]> = {};
-    const submissionRoot = config.submissionRoot;
+    const questionsByStudent: Record<string, PersonalizedQuestionsData[]> = Object.create(null);
+    const studentNameFor = (question: PersonalizedQuestionsData) => resolveStudent(question.filePath, config) ?? "(Unassigned)";
     for (const question of state.personalizedQuestionsData) {
-        const studentName = extractStudentName(question.filePath, submissionRoot);
+        const studentName = studentNameFor(question);
         if (!questionsByStudent[studentName]) {
             questionsByStudent[studentName] = [];
         }
         questionsByStudent[studentName].push(question);
     }
 
-    const frequencyMap = new Map<number, number>();
-
-    const studentQuestionCounts = new Map<string, number>();
-    let maxQuestions = 0;
-    for (const studentName in questionsByStudent) {
-        const count = questionsByStudent[studentName].length;
-        studentQuestionCounts.set(studentName, count);
-        if (count > maxQuestions) {
-            maxQuestions = count;
+    const questionCounts = () => {
+        const counts = new Map<string, number>();
+        const frequencies = new Map<number, number>();
+        for (const [student, questions] of Object.entries(questionsByStudent)) {
+            const count = questions.filter(question => !question.excludeFromQuiz).length;
+            counts.set(student, count);
+            if (count) {
+                frequencies.set(count, (frequencies.get(count) ?? 0) + 1);
+            }
         }
-        frequencyMap.set(count, (frequencyMap.get(count) ?? 0) + 1);
-    }
 
-    // Compute the mode (most common question count)
-    let modeQuestions = -1;
-    let highestFrequency = 0;
-
-    for (const [count, freq] of frequencyMap.entries()) {
-        if (freq > highestFrequency || (freq === highestFrequency && count > modeQuestions)) {
-            highestFrequency = freq;
-            modeQuestions = count;
+        let target = 0;
+        let highestFrequency = 0;
+        for (const [count, frequency] of frequencies) {
+            if (frequency > highestFrequency || (frequency === highestFrequency && count > target)) {
+                target = count;
+                highestFrequency = frequency;
+            }
         }
-    }
-
-    console.log(`Max questions assigned to any student: ${maxQuestions}`);
-    console.log(`Most common number of questions (mode): ${modeQuestions}`);
+        if (typeof config.targetQuestionCount === 'number' && config.targetQuestionCount > 0) {
+            target = config.targetQuestionCount;
+        }
+        return (student: string) => {
+            const count = counts.get(student) ?? 0;
+            return { count, color: Util.chooseQuestionColor(count, target) };
+        };
+    };
+    const initialCount = questionCounts();
 
     const questionLabels: Record<string, string> = {};
     const studentNumbers: Record<string, number> = {};
@@ -106,25 +101,16 @@ export const viewQuizQuestionsCommand = vscode.commands.registerCommand('gvqlc.v
         reorderedQuestions.push(...questionsByStudent[studentName]);
     }
 
-    const buildSummaryTable = (allStudentNames: string[]) => {
-
-        // Create a list of student names where those students with 
-        // no questions are at the end of the list.
-        const allStudents: string[] = Array.from(new Set<string>([
-            ...Object.keys(questionsByStudent),
-            ...allStudentNames
-        ])).sort();
-
+    const allStudents = [...new Set([...sortedStudentNames, ...await allStudentsPromise])].sort();
+    const buildSummaryTable = () => {
         const summaryRows = allStudents.map(student => {
-            const count = studentQuestionCounts.get(student) || 0;
-            const hasQuestions = count > 0;
-            let color = Util.chooseQuestionColor(count, modeQuestions);
-            const displayName = mapStudentName(student);
+            const { count, color } = initialCount(student);
+            const displayName = Util.escapeHtmlAttr(student);
             return `
               <tr style="background-color: ${color}">
                   <td>${displayName}</td>
                   <td>${count}</td>
-                  <td>${hasQuestions ? '✓' : '✗'}</td>
+                  <td>${count > 0 ? '✓' : '✗'}</td>
               </tr>
           `;
         }).join('');
@@ -136,7 +122,7 @@ export const viewQuizQuestionsCommand = vscode.commands.registerCommand('gvqlc.v
                   <thead>
                       <tr>
                           <th>Student Name</th>
-                          <th>Question Count</th>
+                          <th>Included Questions</th>
                           <th>Has Questions</th>
                       </tr>
                   </thead>
@@ -153,9 +139,8 @@ export const viewQuizQuestionsCommand = vscode.commands.registerCommand('gvqlc.v
     };
 
     const questionsTable = reorderedQuestions.map((question, index) => {
-        const studentName = extractStudentName(question.filePath, submissionRoot);
-        const count = studentQuestionCounts.get(studentName) || 0;
-        const labelColor = Util.chooseQuestionColor(count, modeQuestions);
+        const studentName = studentNameFor(question);
+        const { color: labelColor } = initialCount(studentName);
         const filePathParts = question.filePath.split('/');
         let shortenedFilePath = filePathParts.length > 2
             ? `.../${filePathParts.slice(-3).join('/')}`
@@ -207,7 +192,7 @@ export const viewQuizQuestionsCommand = vscode.commands.registerCommand('gvqlc.v
     const data = {
         webviewStyleTag: `<style>${webviewStyles}</style>`,
         totalQuestions: reorderedQuestions.length,
-        summaryTable: buildSummaryTable(await allStudentsPromise),
+        summaryTable: buildSummaryTable(),
         questionsTable: questionsTable,
         originalData: JSON.stringify(reorderedQuestions),
         questionLabels: JSON.stringify(questionLabels)
@@ -230,6 +215,14 @@ export const viewQuizQuestionsCommand = vscode.commands.registerCommand('gvqlc.v
             logToFile('Re-assigning personalizedQuestonsData with reordered questions from toggleExclude');
             state.personalizedQuestionsData = reorderedQuestions;
             await Util.saveDataToFile('gvQLC.quizQuestions.json', state.personalizedQuestionsData);
+            const countFor = questionCounts();
+            await panel.webview.postMessage({
+                type: 'updateQuestionCounts',
+                index: message.index,
+                excluded: reorderedQuestions[message.index].excludeFromQuiz,
+                summary: allStudents.map(countFor),
+                colors: reorderedQuestions.map(question => countFor(studentNameFor(question)).color),
+            });
         }
 
         if (message.type === 'editQuestion') {

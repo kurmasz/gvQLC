@@ -428,6 +428,21 @@
             vscode.postMessage({ type: 'toggleExclude', index, excludeStatus });
         }
 
+        window.addEventListener('message', ({ data }) => {
+            if (data.type !== 'updateQuestionCounts') return;
+            originalData[data.index].excludeFromQuiz = data.excluded;
+            const rows = document.querySelectorAll('#summaryTableContainer tbody tr');
+            data.summary.forEach(({ count, color }, index) => {
+                const row = rows[index];
+                row.style.backgroundColor = color;
+                row.cells[1].textContent = count;
+                row.cells[2].textContent = count > 0 ? '✓' : '✗';
+            });
+            data.colors.forEach((color, index) => {
+                document.getElementById('row-' + index).cells[0].style.backgroundColor = color;
+            });
+        });
+
         function editQuestion(index) {
             vscode.postMessage({ type: 'editQuestion', index });
         }

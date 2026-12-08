@@ -3,7 +3,9 @@ import * as path from "path";
 import * as vscode from "vscode";
 import { config, context, state } from "../gvQLC";
 import { loadPersistedData, getWorkspaceDirectory } from "../utilities";
-import { createPdfQuizCompiler, groupPdfQuestions, pdfFileName } from "../pdfQuiz";
+import { createPdfQuizCompiler, pdfFileName } from "../pdfQuiz";
+
+import { groupQuizQuestions } from "../submissions";
 
 let exporting = false;
 
@@ -29,11 +31,7 @@ export const generatePDFQuizCommand = vscode.commands.registerCommand(
         return;
       }
       const settings = await config(true);
-      const quizzes = groupPdfQuestions(
-        state.personalizedQuestionsData,
-        settings.submissionRoot,
-        typeof settings.pdfStudentName === "string" ? settings.pdfStudentName : undefined,
-      );
+      const quizzes = groupQuizQuestions(state.personalizedQuestionsData, settings);
       const title = await vscode.window.showInputBox({
         title: "PDF quiz title",
         value: typeof settings.title === "string" ? settings.title : "Code Quiz",

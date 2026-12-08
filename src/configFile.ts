@@ -18,27 +18,26 @@ import { logToFile } from './fileLogger';
 
 const defaultConfig : ConfigData = {
     submissionRoot: '.',
-    pdfStudentName: "",
-    title: "<<Title>>",
-    topic: "<<Topic>>",
+    studentName: "",
+    title: "Code Quiz",
+    topic: "Code",
     pl_ready: false,
-    pl_root: "/Users/jones/Documents/Courses/CIS500/pl-gvsu-cis500dev-master",
+    pl_root: "",
     pl_question_root: "PersonalQuiz",
-    pl_assessment_root: "courseInstances/TemplateCourseInstance/assessments",
+    pl_assessment_root: "",
     pl_quiz_folder: "qlcQuiz0",
     set: "Custom Quiz",
     number: "0",
     points_per_question: 10,
-    startDate: "2025-03-22T10:30:00",
-    endDate: "2025-03-22T16:30:40",
+    startDate: "",
+    endDate: "",
     timeLimitMin: 30,
     daysForGrading: 7,
-    reviewEndDate: "2025-04-21T23:59:59",
-    password: "letMeIn",
-    language: "python",
-    studentNameMapping: {
-      smithj: "smithj@example.com"
-    },
+    reviewEndDate: "",
+    password: "",
+    language: "",
+    studentNameMapping: {},
+    pl_include_instructor: false,
   };
 
 function getConfigURI() {
@@ -60,7 +59,7 @@ export async function loadConfigData(
 }
 
 export async function createConfigFile(
-  configURI: vscode.Uri = getConfigURI(),
+  configURI?: vscode.Uri,
   onCreate?: (configName: string) => void
 ): Promise<ConfigData | undefined> {
   const workspaceFolders = vscode.workspace.workspaceFolders;
@@ -70,9 +69,11 @@ export async function createConfigFile(
     return undefined;
   }
 
-  // const workspaceRoot = workspaceFolders[0].uri.fsPath;
-  // const configPath = path.join(workspaceRoot, configFileName);
-  const configPath = configURI.fsPath;
+  if (!configURI && workspaceFolders.length !== 1) {
+    vscode.window.showErrorMessage("Open a single workspace folder to create a gvQLC config.");
+    return undefined;
+  }
+  const configPath = (configURI ?? vscode.Uri.joinPath(workspaceFolders[0].uri, configFileName)).fsPath;
 
   if (fs.existsSync(configPath)) {
     logToFile('Config path already exists');
