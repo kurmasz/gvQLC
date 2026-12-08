@@ -1,6 +1,7 @@
 # gvQLC
 
-# How to use Code Quiz:
+[![Install gvQLC from the Visual Studio Marketplace](https://img.shields.io/badge/VS%20Code%20Marketplace-Install-007ACC?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=ZacharyKurmas.gvqlc)
+
 To get started with using these commands, press control + shift + p (or command + shift + p on mac) and select one of the above commands. Make sure to first highlight a section of code if you are using the Add Quiz Question command.
 
 In order to utilize the code quiz addon, you have access to the following commands:
