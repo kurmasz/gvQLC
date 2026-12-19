@@ -194,9 +194,13 @@ describe('viewQuizQuestions', function () {
         expect(await header.getText()).to.equal('Student Question Summary');
     });
 
-    it.skip('displays all students in alphabetical order', async () => {
-        // IMPLEMENT ME!
-        expect(true).to.be.false;
+    it('displays all students in alphabetical order', async () => {
+        const nameCells = await summaryContainer.findElements(By.css('tbody tr td:first-child'));
+        const names = await Promise.all(nameCells.map(cell => cell.getText()));
+        expect(names).to.deep.equal([
+            'antonio', 'awesome', 'caleb2', 'cooper', 'george', 'jim', 'larry',
+            'neptune_man', 'sam', 'taylor', 'team_1', 'team_name', 'uncle_bob'
+        ]);
     });
 
     it('generates a correct summary for first student', async () => {
