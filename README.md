@@ -24,7 +24,7 @@ Review, PDF export, and PrairieLearn export all use these settings.
 
 ## Set up development environment
 
-1. Install Node.js 24 with npm and VS Code 1.101 or later.
+1. Install Node.js 26.13.1 with npm and VS Code 1.101 or later.
 2. Install the dependencies from the repository folder:
 
     ```sh
@@ -32,6 +32,15 @@ Review, PDF export, and PrairieLearn export all use these settings.
     ```
 
 3. Open the folder in VS Code. Press F5 to start the extension in a development window.
+
+## Development with Podman
+
+```sh
+podman build -t gvqlc-dev .
+podman run --rm -it --userns=keep-id -v "$PWD:/workspace:Z" gvqlc-dev
+```
+
+Dependencies are installed when the container starts.
 
 ## Build VSIX file
 

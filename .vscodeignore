@@ -30,3 +30,5 @@ node_modules/dejavu-fonts-ttf/**
 !node_modules/dejavu-fonts-ttf/ttf/DejaVuSerif-Bold.ttf
 !node_modules/dejavu-fonts-ttf/ttf/DejaVuSerif-Italic.ttf
 !node_modules/dejavu-fonts-ttf/ttf/DejaVuSansMono.ttf
+Containerfile
+.containerignore
