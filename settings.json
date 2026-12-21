@@ -2,6 +2,7 @@
   "js/ts.updateImportsOnFileMove.enabled": "always",
   "workbench.editor.enablePreview": true,
   "git.autoRepositoryDetection": false,
+  "git.openRepositoryInParentFolders": "never",
   "terminal.integrated.sendKeybindingsToShell": true,
   "workbench.remoteIndicator.showExtensionRecommendations": false,
   "extensions.ignoreRecommendations": true,

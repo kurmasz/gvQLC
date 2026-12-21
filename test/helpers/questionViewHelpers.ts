@@ -23,21 +23,16 @@ export async function setUpQuizQuestionWebView(folder: string, expectedQuestionT
 
     // Run the command
     await (new Workbench()).executeCommand('gvQLC: View Quiz Questions');
-    await new Promise(res => setTimeout(res, 10000)); // crude but useful
-
-    // const tabs = await driver.findElements(By.css('.tab-label'));
-    // console.log('Tabs 1:', await Promise.all(tabs.map(t => t.getText())));
 
     const tab = await driver.wait(until.elementLocated(By.css('[aria-label="View Quiz Questions"]')), 15_000);
     await driver.wait(until.elementIsVisible(tab), 5_000);
 
     // Switch to the frame containing the new view
     const view = new WebView();
-    await view.switchToFrame();
+    await view.switchToFrame(15_000);
 
     // Check the title and number of questions.
-    await driver.wait(until.elementLocated(By.css('h1')));
-    const element = await view.findWebElement(By.css('h1'));
+    const element = await driver.wait(until.elementLocated(By.css('h1')), 10_000);
     expect(await element.getText()).has.string('All Quiz Questions');
     const element2 = await view.findWebElement(By.css('.total-count'));
     expect(await element2.getText()).to.have.string(`Total Questions: ${expectedQuestionTotal}`);

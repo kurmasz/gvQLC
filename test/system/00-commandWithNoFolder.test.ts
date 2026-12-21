@@ -71,7 +71,6 @@ describe('Behavior with no folder open', function () {
 	//
 	it('should display modal error message when "View Quiz Questions" command run', async function () {
 		await workbench.executeCommand('gvQLC: View Quiz Questions');
-		await new Promise(resolve => setTimeout(resolve, 5_000));
 
 		await waitForNotification(NotificationType.Error, (message: string) => {
 			return message.indexOf('gvQLC requires a workspace folder to be open. (modal)') >= 0;

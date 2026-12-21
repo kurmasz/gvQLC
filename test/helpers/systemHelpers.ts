@@ -20,10 +20,6 @@ import { expect } from "chai";
 import * as path from "path";
 import * as fs from "fs-extra";
 
-export async function pause(time: number) {
-  await new Promise((res) => setTimeout(res, time));
-}
-
 async function openWorkspaceFromPath(folder: string) {
   const driver = VSBrowser.instance.driver;
   let basename = path.basename(folder);
@@ -220,31 +216,31 @@ export async function openFile(filePath: string) {
   const quickOpen = await new Workbench().openCommandPrompt();
   await quickOpen.setText(filePath);
 
-  let start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    const qp = await quickOpen.getQuickPicks();
-    if (qp.length > 0) {
-      break;
+  const driver = VSBrowser.instance.driver;
+  await driver.wait(async () => {
+    try {
+      const [first] = await quickOpen.getQuickPicks();
+      return first && (await first.getLabel()) === path.basename(filePath);
+    } catch (err) {
+      if (err instanceof error.StaleElementReferenceError) return false;
+      throw err;
     }
-    console.log("Delay waiting for quick picks", Date.now() - start);
-    await new Promise((r) => setTimeout(r, 50));
-  }
+  }, timeoutMs, `Waiting for Quick Open to find ${filePath}`, 50);
   await quickOpen.confirm();
 
-  start = Date.now();
-  const editor = new TextEditor();
-  while (Date.now() - start < timeoutMs) {
+  await driver.wait(async () => {
     try {
-      // Attempt a minimal interaction that requires the editor to be ready
-      await editor.setCursor(1, 1);
-      return editor;
-    } catch {
-      // editor not ready yet
-      console.log("Delay waiting for editor to be ready", Date.now() - start);
-      await new Promise((r) => setTimeout(r, 150));
+      const active = new TextEditor();
+      return (await active.getFileUri())?.endsWith(`/${filePath}`);
+    } catch (err) {
+      if (err instanceof error.NoSuchElementError ||
+          err instanceof error.StaleElementReferenceError) return false;
+      throw err;
     }
-  }
-  throw new Error("Timeout waiting for editor to become interactable");
+  }, timeoutMs, `Waiting for ${filePath} to open in the editor`, 50);
+  const editor = new TextEditor();
+  await editor.setCursor(1, 1);
+  return editor;
 }
 
 export async function actAndAwaitUpdate(
@@ -269,36 +265,17 @@ export async function actAndAwaitUpdate(
   expect(originalParsedInput).to.have.property("uniqID");
   expect(originalParsedInput).to.have.property("timestamp");
 
-  // console.log("Original: ");
-  // console.log(originalParsedInput.uniqID);
-  // console.log(originalParsedInput.timestamp);
-
   await action();
 
-  let updatedData;
-  await VSBrowser.instance.driver.wait(async () => {
+  const updated = await VSBrowser.instance.driver.wait(async () => {
     try {
-      const currentParsedInput = JSON.parse(fs.readFileSync(path, "utf-8"));
-      if (currentParsedInput.uniqID === originalParsedInput.uniqID) {
-        console.log("Update not complete.");
-      } else {
-        updatedData = currentParsedInput;
-        return true;
-      }
+      const current = await fs.readJson(path);
+      return current.uniqID !== originalParsedInput.uniqID && current;
     } catch (err) {
-      if (err instanceof SyntaxError) {
-        console.log("Caught file mid-write");
-      } else {
-        throw err;
-      }
+      // A read can catch the file partway through a write.
+      if (err instanceof SyntaxError) return false;
+      throw err;
     }
-    // Default wait for wait() is too short for this case.
-    await new Promise((r) => setTimeout(r, 1000));
-    console.log("Go around");
-    return false;
-  }, timeout);
-
-  // console.log("returning updated data");
-  // console.log(updatedData);
-  return updatedData!.data;
+  }, timeout, `Waiting for a new uniqID in ${path}`, 50);
+  return updated.data;
 }

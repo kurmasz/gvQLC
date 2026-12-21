@@ -20,7 +20,6 @@ import {
 } from "vscode-extension-tester";
 import { By, Key, until } from "selenium-webdriver";
 import {
-  pause,
   logAllNotifications,
   waitForNotification,
   openFile,
@@ -104,7 +103,6 @@ describe("addQuizQuestions", function () {
   //
   it("Copies selected text when initiating new quiz question", async () => {
     tempWorkspaceDir = await openTempWorkspace("cis371_server");
-    await new Promise((res) => setTimeout(res, 5000)); // crude but useful
     await openFile("sam/my_http_server.py");
     await dismissAllNotifications();
 
@@ -219,7 +217,6 @@ describe("addQuizQuestions", function () {
     }
     await selection.keyUp(Key.SHIFT).perform();
     await new Workbench().executeCommand("gvQLC: Add Quiz Question");
-    await new Promise((res) => setTimeout(res, 1000));
 
     const tab = await driver.wait(
       until.elementLocated(By.css('[aria-label="Add Quiz Question"]')),
@@ -229,11 +226,9 @@ describe("addQuizQuestions", function () {
 
     // Switch to the frame containing the new view
     const view = new WebView();
-    await view.switchToFrame();
+    await view.switchToFrame(15_000);
 
-    // Check the title and number of questions.
-    await driver.wait(until.elementLocated(By.id("addQuizQuestionTitle")));
-    const element = await view.findWebElement(By.id("addQuizQuestionTitle"));
+    const element = await driver.wait(until.elementLocated(By.id("addQuizQuestionTitle")), 10_000);
     expect(await element.getText()).has.string("Add a Quiz Question");
     const element2 = await view.findWebElement(By.id("codeBlock"));
     expect(await element2.getText()).to.equal(textToSelect);
