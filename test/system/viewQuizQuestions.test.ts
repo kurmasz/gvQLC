@@ -10,10 +10,12 @@
  * (C) 2025 Zachary Kurmas
  * *********************************************************************************/
 
-import {WebView, VSBrowser, NotificationType, Workbench } from 'vscode-extension-tester';
+import { WebView, VSBrowser, NotificationType, Workbench } from 'vscode-extension-tester';
 import { By, WebElement } from 'selenium-webdriver';
 import { logAllNotifications, openWorkspace, waitForNotification } from '../helpers/systemHelpers';
-import {verifyQuestionDisplayed, verifySummaryDisplayed, setUpQuizQuestionWebView} from '../helpers/questionViewHelpers';
+import {
+    setUpQuizQuestionWebView, switchTheme, verifyQuestionDisplayed, verifySummaryDisplayed, verifyThemeBackground
+} from '../helpers/questionViewHelpers';
 import {ViewColors} from '../../src/sharedConstants';
 
 
@@ -91,6 +93,35 @@ describe('viewQuizQuestions', function () {
             }
         `);
         expect(result).to.equal(null);
+    });
+
+    it('updates the open quiz view when switching built-in color themes', async () => {
+        const themes = [
+            'Light Modern', 'Abyss', 'Solarized Light', 'Monokai', 'Light High Contrast',
+            'Dark High Contrast', 'Quiet Light', 'Red', 'Solarized Dark', 'Dark Modern'
+        ];
+        // Keep the original elements so a webview reload fails the test.
+        const body = await view.findWebElement(By.css('body'));
+        const original = await body.getAttribute('data-vscode-theme-name');
+        if (!original) throw new Error('Missing VS Code theme name');
+        const code = await view.findWebElement(By.css('.code-area'));
+        const button = await view.findWebElement(By.id('refreshBtn'));
+        const highlight = await view.findWebElement(By.css('#row-0 td'));
+
+        try {
+            for (const name of themes) {
+                if (name === original) continue;
+                const before = await body.getCssValue('background-color');
+                await switchTheme(view, name);
+                expect(await body.getCssValue('background-color'), name).to.not.equal(before);
+                await verifyThemeBackground(body, 'var(--vscode-editor-background)');
+                await verifyThemeBackground(code, 'var(--vscode-editor-background)');
+                await verifyThemeBackground(button, 'var(--vscode-button-background)');
+                await verifyThemeBackground(highlight, ViewColors.GREEN);
+            }
+        } finally {
+            await switchTheme(view, original);
+        }
     });
 
     it('displays the first queston', async () => {

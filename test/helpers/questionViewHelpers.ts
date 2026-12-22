@@ -8,7 +8,7 @@
  * *********************************************************************************/
 
 
-import { VSBrowser, WebDriver, WebView, Workbench } from 'vscode-extension-tester';
+import { InputBox, VSBrowser, WebView, Workbench } from 'vscode-extension-tester';
 import { By, until, WebElement, Key } from 'selenium-webdriver';
 import { openWorkspace } from './systemHelpers';
 import { expect } from 'chai';
@@ -51,8 +51,23 @@ type QuestionData = {
     question: string
 };
 
+export async function switchTheme(view: WebView, name: string) {
+    const driver = VSBrowser.instance.driver;
+    await driver.switchTo().defaultContent();
+    // Open Preferences: Color Theme (Ctrl+K Ctrl+T).
+    const modifier = process.platform === 'darwin' ? Key.COMMAND : Key.CONTROL;
+    await driver.actions().keyDown(modifier).sendKeys('k', 't').keyUp(modifier).perform();
+    const picker = await InputBox.create();
+    await picker.setText(name);
+    await picker.confirm();
+    await view.switchToFrame();
+    await driver.wait(() => driver.executeScript<boolean>(
+        'return document.body.dataset.vscodeThemeName === arguments[0]', name
+    ), 5_000, `Waiting for theme ${name}`);
+}
+
 // Resolve theme expressions in the webview rather than expecting one theme's RGB values.
-async function verifyThemeBackground(element: WebElement, color: string) {
+export async function verifyThemeBackground(element: WebElement, color: string) {
     const colors = await VSBrowser.instance.driver.executeScript<string[]>(`
         const probe = document.createElement('span');
         probe.style.backgroundColor = arguments[1];
