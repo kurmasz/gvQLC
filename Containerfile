@@ -10,10 +10,8 @@ RUN apt-get update \
         xvfb \
         xauth \
         dbus-x11 \
-        fonts-dejavu-core \
         libgtk-3-0t64 \
         libnss3 \
-        libgbm1 \
         libasound2t64 \
     && rm -rf /var/lib/apt/lists/*
 
